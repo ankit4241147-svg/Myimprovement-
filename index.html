@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day Dial — Consistency Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#121B33;
+    --bg-elev:#1B2A4C;
+    --bg-elev2:#22335C;
+    --ink:#F4F1E8;
+    --muted:#93A0C0;
+    --dawn:#F2A65A;
+    --dusk:#8E7CC3;
+    --success:#7FB685;
+    --success-dim:rgba(127,182,133,0.18);
+    --danger:#E2637A;
+    --danger-dim:rgba(226,99,122,0.18);
+    --occasion:#C9A6E0;
+    --occasion-dim:rgba(201,166,224,0.16);
+    --line:rgba(244,241,232,0.10);
+    --line-strong:rgba(244,241,232,0.20);
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(242,166,90,0.10), transparent 60%),
+      radial-gradient(ellipse 900px 600px at 100% 0%, rgba(142,124,195,0.12), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 18px 80px;
+  }
+  .wrap{max-width:880px;margin:0 auto;}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:clamp(30px,5vw,44px);
+    margin:4px 0 2px;
+    letter-spacing:-0.01em;
+  }
+  .sub{color:var(--muted);font-size:14.5px;margin-bottom:26px;}
+  .card{
+    background:var(--bg-elev);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:22px;
+    margin-bottom:18px;
+  }
+
+  /* ---- HERO / DAY DIAL ---- */
+  .hero{display:flex;gap:28px;align-items:center;flex-wrap:wrap;}
+  .dial-wrap{position:relative;width:168px;height:168px;flex:0 0 auto;}
+  .dial-center{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;
+  }
+  .dial-pct{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:600;}
+  .dial-label{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-top:2px;}
+  .hero-info{flex:1 1 260px;min-width:240px;}
+  .hero-row{display:flex;justify-content:space-between;gap:14px;margin-bottom:10px;flex-wrap:wrap;}
+  .stat-chip{
+    background:var(--bg-elev2);border:1px solid var(--line);border-radius:10px;
+    padding:10px 14px;flex:1 1 100px;min-width:100px;
+  }
+  .stat-chip .n{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:600;}
+  .stat-chip .l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+
+  .arc{margin-top:18px;position:relative;height:44px;}
+  .arc-line{
+    position:absolute;top:20px;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,var(--dawn),var(--line-strong) 20%,var(--line-strong) 80%,var(--dusk));
+    border-radius:2px;
+  }
+  .arc-mark{position:absolute;top:8px;font-size:16px;transform:translateX(-50%);}
+  .arc-mark .t{
+    position:absolute;top:24px;left:50%;transform:translateX(-50%);
+    font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);white-space:nowrap;
+  }
+  .arc-dot{
+    position:absolute;top:16px;width:10px;height:10px;border-radius:50%;
+    background:var(--ink);box-shadow:0 0 0 3px rgba(244,241,232,0.18);
+    transform:translateX(-50%);transition:left .3s ease;
+  }
+
+  /* ---- SECTION HEADERS ---- */
+  .section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;}
+  .section-title{font-family:'Fraunces',serif;font-size:20px;font-weight:600;margin:0 0 4px;}
+  .section-sub{color:var(--muted);font-size:13px;margin-bottom:14px;}
+  .routine-tag{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dawn);
+    border:1px solid rgba(242,166,90,0.35);background:rgba(242,166,90,0.08);
+    padding:4px 9px;border-radius:20px;white-space:nowrap;height:fit-content;
+  }
+
+  /* ---- occasion switch ---- */
+  .switch-row{display:flex;align-items:center;gap:10px;}
+  .switch{position:relative;display:inline-block;width:40px;height:22px;flex:0 0 auto;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{
+    position:absolute;cursor:pointer;inset:0;background:var(--bg-elev2);
+    border:1px solid var(--line-strong);transition:.2s;border-radius:22px;
+  }
+  .slider:before{
+    position:absolute;content:"";height:16px;width:16px;left:2px;top:2px;
+    background:var(--muted);border-radius:50%;transition:.2s;
+  }
+  .switch input:checked + .slider{background:rgba(201,166,224,0.25);border-color:var(--occasion);}
+  .switch input:checked + .slider:before{transform:translateX(18px);background:var(--occasion);}
+  .switch-label{font-size:12.5px;color:var(--muted);}
+
+  .occasion-note{
+    background:var(--occasion-dim);border:1px solid rgba(201,166,224,0.4);
+    border-radius:10px;padding:16px;font-size:13.5px;color:var(--ink);
+  }
+  .occasion-note b{color:var(--occasion);}
+
+  .carryover{
+    background:rgba(142,124,195,0.14);border:1px solid rgba(142,124,195,0.4);
+    border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:13px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  }
+
+  /* ---- CHECKLIST ---- */
+  .task-row{display:flex;align-items:flex-start;gap:14px;padding:12px 6px;border-bottom:1px solid var(--line);}
+  .task-row:last-child{border-bottom:none;}
+  .task-num{font-family:'JetBrains Mono',monospace;color:var(--muted);font-size:12px;width:18px;flex:0 0 auto;margin-top:6px;}
+  .task-icon{font-size:18px;flex:0 0 auto;width:22px;text-align:center;margin-top:2px;}
+  .task-main{flex:1 1 auto;min-width:0;}
+  .task-label{font-weight:600;font-size:15px;}
+  .task-note{font-size:12px;color:var(--muted);margin-top:1px;}
+  .task-status{font-family:'JetBrains Mono',monospace;font-size:11px;margin-top:2px;}
+  .task-status.ok{color:var(--success);}
+  .task-status.bad{color:var(--danger);}
+  .task-status.pending{color:var(--dawn);}
+
+  .check{
+    flex:0 0 auto;width:30px;height:30px;border-radius:9px;margin-top:2px;
+    border:1.5px solid var(--line-strong);background:transparent;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    color:transparent;font-size:16px;transition:all .15s ease;
+  }
+  .check:hover{border-color:var(--muted);}
+  .check.done-ok{background:var(--success-dim);border-color:var(--success);color:var(--success);}
+  .check.done-bad{background:var(--danger-dim);border-color:var(--danger);color:var(--danger);}
+
+  .dual-wrap{display:flex;gap:8px;flex:0 0 auto;flex-direction:column;}
+  .dual-btn{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:600;
+    border:1.5px solid var(--line-strong);background:transparent;color:var(--muted);
+    border-radius:8px;padding:6px 9px;cursor:pointer;white-space:nowrap;text-align:left;
+    min-width:118px;transition:all .15s ease;
+  }
+  .dual-btn:hover{border-color:var(--muted);}
+  .dual-btn.done{background:var(--success-dim);border-color:var(--success);color:var(--success);}
+  .dual-btn .tt{display:block;font-family:'Inter',sans-serif;font-size:9.5px;color:var(--muted);margin-top:1px;font-weight:400;}
+  .dual-btn.done .tt{color:var(--success);}
+
+  /* ---- GRID (cycle) ---- */
+  .grid30{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-top:12px;}
+  .cell{
+    aspect-ratio:1;border-radius:6px;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);position:relative;
+  }
+  .cell.future{opacity:.35;}
+  .cell.today{outline:1.5px solid var(--ink);outline-offset:1px;}
+  .cell.occ{background:var(--occasion-dim)!important;border-color:rgba(201,166,224,0.5)!important;color:var(--occasion);}
+
+  /* ---- reliability bars ---- */
+  .rel-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:13px;}
+  .rel-label{width:150px;flex:0 0 auto;color:var(--muted);font-size:12px;}
+  .rel-track{flex:1 1 auto;height:8px;background:var(--bg-elev2);border-radius:5px;overflow:hidden;}
+  .rel-fill{height:100%;background:linear-gradient(90deg,var(--dawn),var(--success));}
+  .rel-pct{width:38px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);}
+
+  /* ---- cycle compare ---- */
+  .cyc-row{display:flex;align-items:flex-end;gap:14px;height:120px;margin-top:14px;padding:0 4px;}
+  .cyc-bar-wrap{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .cyc-bar{width:100%;max-width:46px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--dawn),var(--dusk));transition:height .3s ease;}
+  .cyc-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:4px;}
+  .cyc-lbl{font-size:11px;color:var(--muted);margin-top:6px;}
+
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+  button.util{
+    font-family:'Inter',sans-serif;font-size:12.5px;font-weight:600;
+    background:var(--bg-elev2);color:var(--ink);border:1px solid var(--line-strong);
+    border-radius:8px;padding:9px 14px;cursor:pointer;
+  }
+  button.util:hover{border-color:var(--muted);}
+  button.danger-btn{color:var(--danger);border-color:rgba(226,99,122,0.4);}
+  button.small{font-size:11.5px;padding:6px 11px;}
+  input[type=file]{display:none;}
+
+  /* ---- modal ---- */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(8,12,24,0.72);backdrop-filter:blur(3px);
+    display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;
+  }
+  .modal{
+    background:var(--bg-elev);border:1px solid var(--line-strong);border-radius:18px;
+    max-width:420px;width:100%;padding:28px;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modal .big{font-family:'Fraunces',serif;font-size:26px;font-weight:700;margin-bottom:6px;}
+  .modal .improve{font-family:'JetBrains Mono',monospace;font-size:15px;color:var(--success);margin-bottom:16px;}
+  .modal .tips{text-align:left;background:var(--bg-elev2);border-radius:10px;padding:14px 16px;margin-bottom:18px;}
+  .modal .tips div{font-size:13px;color:var(--ink);margin-bottom:8px;line-height:1.4;}
+  .modal .tips div:last-child{margin-bottom:0;}
+  .modal .tips b{color:var(--dawn);}
+
+  @media(max-width:520px){
+    .hero{flex-direction:column;align-items:flex-start;}
+    .rel-label{width:110px;}
+    .dual-wrap{flex-direction:row;}
+    .dual-btn{min-width:0;flex:1;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow" id="cycleLine">Cycle —</div>
+  <h1>Day Dial</h1>
+  <div class="sub" id="dateLine">—</div>
+
+  <div class="card hero">
+    <div class="dial-wrap">
+      <svg id="dialSvg" width="168" height="168" viewBox="0 0 168 168"></svg>
+      <div class="dial-center">
+        <div class="dial-pct" id="dialPct">0%</div>
+        <div class="dial-label">today</div>
+      </div>
+    </div>
+    <div class="hero-info">
+      <div class="hero-row">
+        <div class="stat-chip"><div class="n" id="streakStat">0</div><div class="l">perfect streak</div></div>
+        <div class="stat-chip"><div class="n" id="dayInCycleStat">1/30</div><div class="l">day in cycle</div></div>
+        <div class="stat-chip"><div class="n" id="cycleAvgStat">0%</div><div class="l">cycle average</div></div>
+      </div>
+      <div class="arc">
+        <div class="arc-line"></div>
+        <div class="arc-mark" id="arcMarkStart" style="left:29.7%">☀️<span class="t">7:13</span></div>
+        <div class="arc-mark" id="arcMarkEnd" style="left:95.8%">🌙<span class="t">23:00</span></div>
+        <div class="arc-dot" id="arcDot" style="left:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Today's tasks</div>
+        <div class="section-sub" id="taskSectionSub">Tap to tick.</div>
+      </div>
+      <span class="routine-tag" id="routineTag">Weekday routine</span>
+    </div>
+
+    <div class="switch-row" style="margin-bottom:14px;">
+      <label class="switch">
+        <input type="checkbox" id="occasionToggle">
+        <span class="slider"></span>
+      </label>
+      <span class="switch-label">Occasion day — pause tracking (travel, holiday, sick day, etc.)</span>
+    </div>
+
+    <div id="carryoverBox"></div>
+    <div id="taskArea"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">This cycle</div>
+    <div class="section-sub" id="cycleSub">Day 1–30, colored by daily completion</div>
+    <div class="grid30" id="grid30"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Habit reliability</div>
+    <div class="section-sub">Valid ticks this cycle, per task</div>
+    <div id="relList"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Improvement across cycles</div>
+    <div class="section-sub">Average completion per 30-day cycle</div>
+    <div class="cyc-row" id="cycRow"></div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Data</div>
+    <div class="section-sub">Everything is stored locally in this browser.</div>
+    <div class="btnrow">
+      <button class="util" id="exportBtn">Export backup (.json)</button>
+      <button class="util" id="importBtn">Import backup</button>
+      <input type="file" id="importFile" accept="application/json">
+      <button class="util danger-btn" id="resetBtn">Reset all data</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  const STORAGE_KEY = "dayDialData_v2";
+  const CYCLE_LEN = 30;
+
+  // ---------- task definitions ----------
+  const WEEKDAY_TASKS = [
+    {id:"wake",   label:"Wake up",            icon:"☀️", deadline:"07:13", note:"Counts only if ticked before 7:13 AM"},
+    {id:"tea",    label:"Tea or coffee",      icon:"☕"},
+    {id:"study1", label:"Study",              icon:"📘", dual:true, dualLabels:{going:"Start", home:"Done"}},
+    {id:"college",label:"College",            icon:"🎓", dual:true},
+    {id:"ent",    label:"Entertainment",      icon:"🎮"},
+    {id:"study2", label:"Study",              icon:"📗", dual:true, dualLabels:{going:"Start", home:"Done"}},
+    {id:"meal",   label:"Have a meal",        icon:"🍽️"},
+    {id:"study3", label:"Study",              icon:"📙", dual:true, dualLabels:{going:"Start", home:"Done"}},
+    {id:"sleep",  label:"Sleep",              icon:"🌙", deadline:"23:00", note:"Counts only if ticked before 11:00 PM"},
+    {id:"noplay", label:"Didn't play games",  icon:"🚫"}
+  ];
+
+  const WEEKEND_BASE = [
+    {id:"w_wake",  label:"Wake up",           icon:"☀️", deadline:"11:00", note:"Counts only if ticked before 11:00 AM"},
+    {id:"w_meal1", label:"Have a meal",       icon:"🍽️"},
+    {id:"w_ent",   label:"Entertainment",     icon:"🎮"},
+    {id:"w_learn", label:"Learn Something",   icon:"🌱", note:"Anything you're personally curious about"},
+    {id:"w_study", label:"Study",             icon:"📘", dual:true, dualLabels:{going:"Start", home:"Done"}},
+    {id:"w_meal2", label:"Have a meal",       icon:"🍽️"},
+    {id:"w_sleep", label:"Sleep",             icon:"🌙"} // deadline resolved per day
+  ];
+
+  const ALL_DEFS = {};
+  WEEKDAY_TASKS.concat(WEEKEND_BASE).forEach(t=>{ ALL_DEFS[t.id] = t; });
+
+  const DUAL_LABELS = {going:"Going time", home:"Home reach"};
+
+  // dow: 0=Sun 1=Mon ... 6=Sat
+  function tasksForDate(dateStr){
+    const dow = dateFromStr(dateStr).getDay();
+    if(dow === 6){ // Saturday
+      return WEEKEND_BASE.map(t => t.id==="w_sleep"
+        ? Object.assign({},t,{deadline:"25:00", note:"Counts only if ticked before 1:00 AM"})
+        : t);
+    }
+    if(dow === 0){ // Sunday
+      return WEEKEND_BASE.map(t => t.id==="w_sleep"
+        ? Object.assign({},t,{deadline:"23:00", note:"Counts only if ticked before 11:00 PM"})
+        : t);
+    }
+    return WEEKDAY_TASKS;
+  }
+  function routineLabel(dateStr){
+    const dow = dateFromStr(dateStr).getDay();
+    if(dow===6) return "Weekend routine · Saturday";
+    if(dow===0) return "Weekend routine · Sunday";
+    return "Weekday routine";
+  }
+
+  // ---------- storage ----------
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw) return JSON.parse(raw);
+    }catch(e){}
+    return {startDate:null, days:{}, shownPopups:{}};
+  }
+  function saveData(d){ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+  let data = loadData();
+  if(!data.shownPopups) data.shownPopups = {};
+
+  // ---------- date helpers ----------
+  function pad(n){return n<10?"0"+n:""+n;}
+  function todayStr(){
+    const d = new Date();
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  }
+  function dateFromStr(s){
+    const [y,m,d] = s.split("-").map(Number);
+    return new Date(y, m-1, d);
+  }
+  function addDays(dateObj, n){ const d = new Date(dateObj); d.setDate(d.getDate()+n); return d; }
+  function strFromDate(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function dayIndex(dateStr){
+    const start = dateFromStr(data.startDate);
+    const cur = dateFromStr(dateStr);
+    return Math.round((cur-start)/86400000);
+  }
+  function cycleInfo(dateStr){
+    const idx = dayIndex(dateStr);
+    return {cycleNumber: Math.floor(idx/CYCLE_LEN)+1, dayInCycle: (idx%CYCLE_LEN)+1, idx};
+  }
+  function fmtClock(d){
+    let h = d.getHours(), m = d.getMinutes();
+    const ap = h>=12?"PM":"AM";
+    let hh = h%12; if(hh===0) hh=12;
+    return hh+":"+pad(m)+" "+ap;
+  }
+  function deadlineDateTime(dateStr, deadlineStr){
+    let [hh,mm] = deadlineStr.split(":").map(Number);
+    const base = dateFromStr(dateStr);
+    let extraDays = 0;
+    if(hh>=24){ extraDays=1; hh-=24; }
+    return new Date(base.getFullYear(), base.getMonth(), base.getDate()+extraDays, hh, mm, 0, 0);
+  }
+  function isOnTime(dateStr, deadlineStr, tickDate){
+    if(!deadlineStr) return true;
+    return tickDate.getTime() <= deadlineDateTime(dateStr, deadlineStr).getTime();
+  }
+
+  if(!data.startDate){ data.startDate = todayStr(); saveData(data); }
+
+  function ensureDay(dateStr){
+    if(!data.days[dateStr]) data.days[dateStr] = {tasks:{}, occasion:false};
+    if(data.days[dateStr].occasion === undefined) data.days[dateStr].occasion = false;
+    return data.days[dateStr];
+  }
+
+  function isTaskComplete(def, rec){
+    if(!rec) return false;
+    if(def.dual){
+      return !!(rec.going && rec.going.done && rec.home && rec.home.done);
+    }
+    return !!(rec.done && rec.valid !== false);
+  }
+
+  // returns null if the day is an occasion day (excluded from stats)
+  function completionOf(dateStr){
+    const day = data.days[dateStr];
+    if(!day) return 0;
+    if(day.occasion) return null;
+    const defs = tasksForDate(dateStr);
+    let valid = 0;
+    defs.forEach(def=>{
+      if(isTaskComplete(def, day.tasks[def.id])) valid++;
+    });
+    return Math.round((valid/defs.length)*100);
+  }
+
+  // ---------- rendering ----------
+  function render(){
+    const today = todayStr();
+    const {cycleNumber, dayInCycle} = cycleInfo(today);
+    ensureDay(today);
+
+    document.getElementById("cycleLine").textContent = "Cycle "+cycleNumber;
+    const niceDate = dateFromStr(today).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+    document.getElementById("dateLine").textContent = niceDate;
+    document.getElementById("dayInCycleStat").textContent = dayInCycle+"/30";
+    document.getElementById("routineTag").textContent = routineLabel(today);
+
+    renderDial(today);
+    renderArc(today);
+    renderOccasionToggle(today);
+    renderCarryover();
+    renderTaskArea(today);
+    renderStreak(today);
+    renderGrid(cycleNumber);
+    renderReliability(cycleNumber);
+    renderCycleCompare();
+  }
+
+  function renderDial(today){
+    const day = data.days[today];
+    const defs = tasksForDate(today);
+    const svg = document.getElementById("dialSvg");
+    const cx=84, cy=84, r=72;
+    const n = defs.length;
+    const gap = n>8 ? 0.055 : 0.075;
+    const seg = (Math.PI*2)/n;
+    let html = "";
+    defs.forEach((def,i)=>{
+      const rec = day.tasks[def.id];
+      let color = "rgba(244,241,232,0.10)";
+      if(day.occasion){
+        color = "rgba(201,166,224,0.45)";
+      } else if(def.dual){
+        const goingDone = rec && rec.going && rec.going.done;
+        const homeDone = rec && rec.home && rec.home.done;
+        if(goingDone && homeDone) color = "var(--success)";
+        else if(goingDone || homeDone) color = "var(--dawn)";
+      } else if(rec && rec.done){
+        color = rec.valid===false ? "var(--danger)" : "var(--success)";
+      }
+      const a0 = -Math.PI/2 + i*seg + gap;
+      const a1 = -Math.PI/2 + (i+1)*seg - gap;
+      const x0 = cx + r*Math.cos(a0), y0 = cy + r*Math.sin(a0);
+      const x1 = cx + r*Math.cos(a1), y1 = cy + r*Math.sin(a1);
+      html += `<path d="M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}"
+                stroke="${color}" stroke-width="11" stroke-linecap="round" fill="none"/>`;
+    });
+    svg.innerHTML = html;
+    const pct = completionOf(today);
+    document.getElementById("dialPct").textContent = (pct===null ? "—" : pct+"%");
+  }
+
+  function renderArc(today){
+    const defs = tasksForDate(today);
+    const startDef = defs.find(d=>d.deadline && d.icon==="☀️") || defs[0];
+    const endDef = [...defs].reverse().find(d=>d.deadline && d.icon==="🌙");
+    const startDeadline = startDef && startDef.deadline ? startDef.deadline : "07:13";
+    const endDeadline = endDef && endDef.deadline ? endDef.deadline : "23:00";
+
+    function pctOf(hm){
+      let [h,m] = hm.split(":").map(Number);
+      if(h>=24) h-=24;
+      return ((h*60+m)/1440)*100;
+    }
+    const sMark = document.getElementById("arcMarkStart");
+    const eMark = document.getElementById("arcMarkEnd");
+    sMark.style.left = pctOf(startDeadline)+"%";
+    sMark.querySelector(".t").textContent = startDeadline;
+    eMark.style.left = Math.min(97,pctOf(endDeadline.replace(/^25/,"01")))+"%";
+    eMark.querySelector(".t").textContent = endDeadline.startsWith("25") ? "1:00 (Sat)" : endDeadline;
+
+    const now = new Date();
+    const nm = now.getHours()*60+now.getMinutes();
+    const pct = Math.max(0, Math.min(100, (nm/1440)*100));
+    document.getElementById("arcDot").style.left = pct+"%";
+  }
+
+  function renderOccasionToggle(today){
+    const day = ensureDay(today);
+    const box = document.getElementById("occasionToggle");
+    box.checked = !!day.occasion;
+    box.onchange = ()=>{
+      day.occasion = box.checked;
+      saveData(data);
+      render();
+    };
+  }
+
+  function renderCarryover(){
+    const box = document.getElementById("carryoverBox");
+    box.innerHTML = "";
+    const now = new Date();
+    // Grace window: 00:00–01:00, and yesterday was a Saturday with an unfinished sleep tick
+    if(now.getHours() >= 1) return;
+    const yest = strFromDate(addDays(now,-1));
+    const yestDow = dateFromStr(yest).getDay();
+    if(yestDow !== 6) return;
+    const yDay = data.days[yest];
+    if(!yDay || yDay.occasion) return;
+    const rec = yDay.tasks["w_sleep"];
+    if(rec && rec.done) return;
+
+    const div = document.createElement("div");
+    div.className = "carryover";
+    div.innerHTML = `<span>🌙 Still finishing Saturday night? You can log last night's sleep until 1:00 AM.</span>
+      <button class="util small" id="carryoverBtn">Tick Saturday's sleep</button>`;
+    box.appendChild(div);
+    document.getElementById("carryoverBtn").addEventListener("click", ()=>{
+      const nowTick = new Date();
+      const valid = isOnTime(yest, "25:00", nowTick);
+      yDay.tasks["w_sleep"] = {done:true, time:fmtClock(nowTick), valid:valid};
+      saveData(data);
+      render();
+    });
+  }
+
+  function renderTaskArea(today){
+    const day = ensureDay(today);
+    const area = document.getElementById("taskArea");
+    const sub = document.getElementById("taskSectionSub");
+
+    if(day.occasion){
+      sub.textContent = "Tracking paused for today.";
+      area.innerHTML = `<div class="occasion-note">
+        <b>Occasion day.</b> Today won't count toward your streak, cycle average, or reliability stats.
+        Turn the switch off above whenever you're ready to pick the regular routine back up.
+      </div>`;
+      return;
+    }
+    sub.textContent = "Tap to tick. Time-gated tasks only count before their deadline.";
+
+    const defs = tasksForDate(today);
+    area.innerHTML = "";
+    defs.forEach((def,i)=>{
+      const rec = day.tasks[def.id];
+      const row = document.createElement("div");
+      row.className = "task-row";
+
+      let statusHtml = "";
+      let checkArea = "";
+
+      if(def.dual){
+        const going = rec && rec.going;
+        const home = rec && rec.home;
+        const lbl = def.dualLabels || {going:"Going time", home:"Home reach"};
+        if(going && going.done && home && home.done){
+          statusHtml = `<div class="task-status ok">${lbl.going} ${going.time} · ${lbl.home} ${home.time}</div>`;
+        } else if(going && going.done){
+          statusHtml = `<div class="task-status pending">${lbl.going} logged ${going.time} — waiting for ${lbl.home.toLowerCase()}</div>`;
+        } else if(home && home.done){
+          statusHtml = `<div class="task-status pending">${lbl.home} logged ${home.time} — waiting for ${lbl.going.toLowerCase()}</div>`;
+        } else if(def.note){
+          statusHtml = `<div class="task-note">${def.note}</div>`;
+        }
+        checkArea = `
+          <div class="dual-wrap">
+            <button class="dual-btn ${going&&going.done?'done':''}" data-id="${def.id}" data-part="going">
+              ${lbl.going}${going&&going.done?`<span class="tt">${going.time}</span>`:""}
+            </button>
+            <button class="dual-btn ${home&&home.done?'done':''}" data-id="${def.id}" data-part="home">
+              ${lbl.home}${home&&home.done?`<span class="tt">${home.time}</span>`:""}
+            </button>
+          </div>
+        `;
+      } else {
+        if(rec && rec.done){
+          if(def.deadline){
+            statusHtml = rec.valid===false
+              ? `<div class="task-status bad">Missed deadline — not counted</div>`
+              : `<div class="task-status ok">On time — ticked ${rec.time}</div>`;
+          } else {
+            statusHtml = `<div class="task-status ok">Done — ${rec.time}</div>`;
+          }
+        } else if(def.note){
+          statusHtml = `<div class="task-note">${def.note}</div>`;
+        }
+        const checkClass = rec && rec.done ? (rec.valid===false ? "done-bad" : "done-ok") : "";
+        checkArea = `<button class="check ${checkClass}" data-id="${def.id}">✓</button>`;
+      }
+
+      row.innerHTML = `
+        <div class="task-num">${i+1}</div>
+        <div class="task-icon">${def.icon}</div>
+        <div class="task-main">
+          <div class="task-label">${def.label}</div>
+          ${statusHtml}
+        </div>
+        ${checkArea}
+      `;
+      area.appendChild(row);
+    });
+
+    area.querySelectorAll(".check").forEach(btn=>{
+      btn.addEventListener("click", ()=>toggleSimple(btn.dataset.id));
+    });
+    area.querySelectorAll(".dual-btn").forEach(btn=>{
+      btn.addEventListener("click", ()=>toggleDual(btn.dataset.id, btn.dataset.part));
+    });
+  }
+
+  function toggleSimple(taskId){
+    const today = todayStr();
+    const day = ensureDay(today);
+    const def = ALL_DEFS[taskId];
+    const rec = day.tasks[taskId];
+
+    if(rec && rec.done){
+      delete day.tasks[taskId];
+    } else {
+      const now = new Date();
+      const valid = def.deadline ? isOnTime(today, def.deadline, now) : true;
+      day.tasks[taskId] = {done:true, time:fmtClock(now), valid:valid};
+    }
+    saveData(data);
+    render();
+  }
+
+  function toggleDual(taskId, part){
+    const today = todayStr();
+    const day = ensureDay(today);
+    if(!day.tasks[taskId]) day.tasks[taskId] = {};
+    const rec = day.tasks[taskId];
+
+    if(rec[part] && rec[part].done){
+      delete rec[part];
+    } else {
+      rec[part] = {done:true, time:fmtClock(new Date())};
+    }
+    if(!rec.going && !rec.home) delete day.tasks[taskId];
+    saveData(data);
+    render();
+  }
+
+  function renderStreak(today){
+    let streak = 0;
+    let cursor = dateFromStr(today);
+    while(true){
+      const ds = strFromDate(cursor);
+      if(!data.days[ds]) break;
+      const c = completionOf(ds);
+      if(c === null){ cursor = addDays(cursor,-1); continue; } // occasion day: skip, don't break
+      if(c === 100){ streak++; cursor = addDays(cursor,-1); }
+      else break;
+    }
+    document.getElementById("streakStat").textContent = streak;
+  }
+
+  function renderGrid(cycleNumber){
+    const start = dateFromStr(data.startDate);
+    const cycleStart = addDays(start,(cycleNumber-1)*CYCLE_LEN);
+    const today = todayStr();
+    const grid = document.getElementById("grid30");
+    grid.innerHTML = "";
+    let sum=0, counted=0;
+
+    for(let i=0;i<CYCLE_LEN;i++){
+      const ds = strFromDate(addDays(cycleStart,i));
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      const isFuture = ds > today;
+      const isToday = ds === today;
+      if(isFuture){
+        cell.classList.add("future");
+        cell.textContent = i+1;
+      } else {
+        const pct = completionOf(ds);
+        if(pct === null){
+          cell.classList.add("occ");
+          cell.textContent = "⏸";
+          cell.title = ds+": occasion day";
+        } else {
+          if(data.days[ds]){ sum += pct; counted++; }
+          const alpha = Math.max(0.06, pct/100);
+          cell.style.background = `rgba(127,182,133,${alpha})`;
+          cell.style.borderColor = pct>0 ? "rgba(127,182,133,0.4)" : "var(--line)";
+          cell.textContent = i+1;
+          cell.title = ds+": "+pct+"%";
+        }
+      }
+      if(isToday) cell.classList.add("today");
+      grid.appendChild(cell);
+    }
+    const avg = counted ? Math.round(sum/counted) : 0;
+    document.getElementById("cycleAvgStat").textContent = avg+"%";
+    document.getElementById("cycleSub").textContent =
+      `Day 1–30 of cycle ${cycleNumber} · colored by daily completion · average so far ${avg}%`;
+  }
+
+  function computeReliability(cycleNumber){
+    const start = dateFromStr(data.startDate);
+    const cycleStart = addDays(start,(cycleNumber-1)*CYCLE_LEN);
+    const today = todayStr();
+    const counts = {}, totals = {}, labels = {};
+
+    for(let i=0;i<CYCLE_LEN;i++){
+      const ds = strFromDate(addDays(cycleStart,i));
+      if(ds>today) break;
+      const day = data.days[ds];
+      if(!day || day.occasion) continue;
+      const defs = tasksForDate(ds);
+      defs.forEach(def=>{
+        const key = def.id;
+        labels[key] = def.label + (def.id.startsWith("w_") ? " (weekend)" :
+          (/study[123]/.test(def.id) ? " (weekday #"+def.id.slice(-1)+")" : ""));
+        totals[key] = (totals[key]||0)+1;
+        if(isTaskComplete(def, day.tasks[def.id])) counts[key] = (counts[key]||0)+1;
+      });
+    }
+    return Object.keys(labels).map(key=>({
+      id:key, label:labels[key],
+      pct: totals[key] ? Math.round(((counts[key]||0)/totals[key])*100) : 0
+    }));
+  }
+
+  function renderReliability(cycleNumber){
+    const rows = computeReliability(cycleNumber);
+    const wrap = document.getElementById("relList");
+    wrap.innerHTML = "";
+    if(!rows.length){
+      wrap.innerHTML = `<div class="section-sub">No data yet this cycle.</div>`;
+      return;
+    }
+    rows.forEach(r=>{
+      const row = document.createElement("div");
+      row.className = "rel-row";
+      row.innerHTML = `
+        <div class="rel-label">${r.label}</div>
+        <div class="rel-track"><div class="rel-fill" style="width:${r.pct}%"></div></div>
+        <div class="rel-pct">${r.pct}%</div>
+      `;
+      wrap.appendChild(row);
+    });
+  }
+
+  function cycleAverages(){
+    const sums = {}, counts = {};
+    Object.keys(data.days).forEach(ds=>{
+      const idx = dayIndex(ds);
+      if(idx<0) return;
+      const pct = completionOf(ds);
+      if(pct===null) return;
+      const cyc = Math.floor(idx/CYCLE_LEN)+1;
+      sums[cyc] = (sums[cyc]||0)+pct;
+      counts[cyc] = (counts[cyc]||0)+1;
+    });
+    return {sums, counts};
+  }
+
+  function renderCycleCompare(){
+    const today = todayStr();
+    const {cycleNumber: curCycle} = cycleInfo(today);
+    const {sums, counts} = cycleAverages();
+    const row = document.getElementById("cycRow");
+    row.innerHTML = "";
+    for(let c=1;c<=curCycle;c++){
+      const avg = counts[c] ? Math.round(sums[c]/counts[c]) : 0;
+      const bar = document.createElement("div");
+      bar.className = "cyc-bar-wrap";
+      bar.innerHTML = `
+        <div class="cyc-val">${avg}%</div>
+        <div class="cyc-bar" style="height:${Math.max(4,avg)}%"></div>
+        <div class="cyc-lbl">Cycle ${c}</div>
+      `;
+      row.appendChild(bar);
+    }
+  }
+
+  // ---------- 30-day popup ----------
+  const TIPS = {
+    wake:"Move your alarm across the room so getting up before the deadline is the easy option.",
+    w_wake:"Move your alarm across the room so getting up before the deadline is the easy option.",
+    sleep:"Set a wind-down reminder 30 minutes before your sleep deadline.",
+    w_sleep:"Set a wind-down reminder 30 minutes before your sleep deadline.",
+    study1:"Block a fixed study slot on your calendar so it's harder to skip.",
+    study2:"Block a fixed study slot on your calendar so it's harder to skip.",
+    study3:"Block a fixed study slot on your calendar so it's harder to skip.",
+    w_study:"Even a short weekend study session counts — try starting with just 15 minutes.",
+    college:"Prep your bag and clothes the night before to make leaving on time easier.",
+    ent:"Set a timer for entertainment so it doesn't creep into other slots.",
+    w_ent:"Set a timer for entertainment so it doesn't creep into other slots.",
+    noplay:"Keep games out of reach during the day — physical distance helps more than willpower.",
+    w_learn:"Pick one small, specific thing to learn each weekend so it's easy to start.",
+    tea:"Pair this with something you already do daily so it becomes automatic.",
+    meal:"Keep meals at consistent times to anchor the rest of your day.",
+    w_meal1:"Keep meals at consistent times to anchor the rest of your day.",
+    w_meal2:"Keep meals at consistent times to anchor the rest of your day."
+  };
+
+  function maybeShowCyclePopup(){
+    const today = todayStr();
+    const {cycleNumber, dayInCycle} = cycleInfo(today);
+    if(dayInCycle !== CYCLE_LEN) return;
+    if(data.shownPopups[today]) return;
+
+    const {sums, counts} = cycleAverages();
+    const curAvg = counts[cycleNumber] ? Math.round(sums[cycleNumber]/counts[cycleNumber]) : 0;
+    const prevAvg = counts[cycleNumber-1] ? Math.round(sums[cycleNumber-1]/counts[cycleNumber-1]) : null;
+
+    const rows = computeReliability(cycleNumber).sort((a,b)=>a.pct-b.pct);
+    const weakest = rows.slice(0,3).filter(r=>r.pct<90);
+
+    let improveHtml;
+    if(prevAvg === null){
+      improveHtml = `First cycle complete — ${curAvg}% average`;
+    } else {
+      const diff = curAvg - prevAvg;
+      const arrow = diff>0 ? "▲" : diff<0 ? "▼" : "＝";
+      improveHtml = `${arrow} ${Math.abs(diff)}% vs cycle ${cycleNumber-1} (${prevAvg}% → ${curAvg}%)`;
+    }
+
+    let tipsHtml = "";
+    if(weakest.length){
+      tipsHtml = weakest.map(r=>{
+        const tip = TIPS[r.id] || "Try tying this habit to one you already do consistently.";
+        return `<div><b>${r.label} — ${r.pct}%.</b> ${tip}</div>`;
+      }).join("");
+    } else {
+      tipsHtml = `<div><b>Strong cycle.</b> Every habit is holding up well — keep the same routine going.</div>`;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="big">🎉 Congratulations!</div>
+        <div class="section-sub" style="margin-bottom:10px;">You've completed Cycle ${cycleNumber} — 30 days.</div>
+        <div class="improve">${improveHtml}</div>
+        <div class="tips">${tipsHtml}</div>
+        <button class="util" id="closeModalBtn">Keep going</button>
+      </div>
+    `;
+    document.getElementById("modalRoot").appendChild(overlay);
+    document.getElementById("closeModalBtn").addEventListener("click", ()=>{
+      overlay.remove();
+    });
+
+    data.shownPopups[today] = true;
+    saveData(data);
+  }
+
+  // ---------- data tools ----------
+  document.getElementById("exportBtn").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "day-dial-backup-"+todayStr()+".json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("importBtn").addEventListener("click", ()=>{
+    document.getElementById("importFile").click();
+  });
+  document.getElementById("importFile").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const parsed = JSON.parse(reader.result);
+        if(parsed && parsed.days && parsed.startDate){
+          if(!parsed.shownPopups) parsed.shownPopups = {};
+          data = parsed;
+          saveData(data);
+          render();
+        } else {
+          alert("This file doesn't look like a Day Dial backup.");
+        }
+      }catch(err){
+        alert("Couldn't read that file.");
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    if(confirm("This will permanently erase all tracked days. Continue?")){
+      data = {startDate: todayStr(), days:{}, shownPopups:{}};
+      saveData(data);
+      render();
+    }
+  });
+
+  // ---------- live updates ----------
+  render();
+  maybeShowCyclePopup();
+
+  let lastRenderedDate = todayStr();
+  setInterval(()=>{
+    renderArc(todayStr());
+    const t = todayStr();
+    if(t !== lastRenderedDate){
+      lastRenderedDate = t;
+      render();
+      maybeShowCyclePopup();
+    }
+  }, 20000);
+
+})();
+</script>
+</body>
+</html>
